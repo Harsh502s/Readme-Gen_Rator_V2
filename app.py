@@ -1,17 +1,13 @@
 import streamlit as st
 import requests
-import json
 import os
 import time
-import io
 from ast import literal_eval
 from dotenv import load_dotenv
 load_dotenv()
 
 # Configuration
 BASE_URL = str(os.getenv("API_BASE_URL", "http://127.0.0.1:5000"))
-
-
 
 # Set page config
 st.set_page_config(
@@ -20,47 +16,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-# Custom CSS for better styling
-st.markdown("""
-<style>
-    .main-header {
-        text-align: center;
-        padding: 1rem 0;
-        margin-bottom: 2rem;
-    }
-    .stButton > button {
-        width: 100%;
-        height: 3rem;
-        font-size: 1.1rem;
-        font-weight: 600;
-    }
-    .success-message {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        background-color: #d4edda;
-        border: 1px solid #c3e6cb;
-        color: #155724;
-        margin: 1rem 0;
-    }
-    .error-message {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        background-color: #f8d7da;
-        border: 1px solid #f5c6cb;
-        color: #721c24;
-        margin: 1rem 0;
-    }
-    .info-box {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        background-color: #e7f3ff;
-        border: 1px solid #b8daff;
-        color: #004085;
-        margin: 1rem 0;
-    }
-</style>
-""", unsafe_allow_html=True)
 
 def check_backend_health():
     """Check if backend is running"""
@@ -105,50 +60,81 @@ def generate_readme(repo_url, model=None):
     except Exception as e:
         return {"error": f"Connection error: {str(e)}"}
 
-def download_text_file(content, filename="README.md"):
-    """Create a downloadable text file"""
-    return io.BytesIO(content.encode('utf-8'))
-
 def main():
-    # Header
-    st.markdown('<div class="main-header">', unsafe_allow_html=True)
-    st.title("📝 README Generator")
-    st.markdown("*Generate professional README files from GitHub repositories using AI*")
-    st.markdown('</div>', unsafe_allow_html=True)
+    # Header with containers for better layout
+    header_container = st.container()
+    with header_container:
+        col1, col2, col3 = st.columns([1, 2, 1])
+        with col2:
+            st.title("📝 README Generator", anchor=False)
+            st.markdown("##### Generate professional README files from GitHub repositories using Google Gemini AI")
+    
+    st.divider()
     
     # Check backend health
     if not check_backend_health():
-        st.markdown('<div class="error-message">', unsafe_allow_html=True)
-        st.error("❌ Backend server is not running! Please start the Flask backend on http://localhost:5000")
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.error("🚨 **Backend server is not running!**", icon="❌")
+        st.info("Please start the Flask backend")
         st.stop()
     
     # Sidebar for configuration
     with st.sidebar:
-        st.header("⚙️ Configuration")
+        st.header("⚙️ Configuration", divider="blue")
         
         # Get available models
         models_data = get_available_models()
         
         if models_data:
-            st.success(f"✅ Connected to backend")
-            st.write(f"**Available Models:** {models_data['total_models']}")
+            st.success("Connected to backend", icon="✅")
             
-            # Model selection
-            model_options = ["Auto (Recommended)"] + models_data['available_models']
-            selected_model = st.selectbox(
-                "Choose AI Model:",
-                model_options,
-                help="Select 'Auto' to use the best recommended model automatically"
-            )
+            available_models = models_data.get('available_models', [])
+            model_info = models_data.get('model_info', {})
             
-            # Show model info
-            if selected_model != "Auto (Recommended)" and models_data.get('model_info'):
-                model_info = models_data['model_info'].get(selected_model, {})
-                st.info(f"**Provider:** {model_info.get('provider', 'Unknown')}")
+            if available_models:
+                # Model count badge
+                st.metric("Available Models", len(available_models))
+                
+                # Model selection
+                model_options = ["Auto (Best Recommended)"] + available_models
+                selected_model = st.selectbox(
+                    "Choose Gemini Model:",
+                    model_options,
+                    help="Select 'Auto' to use the best recommended Gemini model automatically",
+                    index=0
+                )
+                
+                # Show detailed model info
+                if selected_model != "Auto (Best Recommended)":
+                    if selected_model in model_info:
+                        info = model_info[selected_model]
+                        with st.container(border=True):
+                            st.write("**Selected Model Info:**")
+                            st.write(f"• **Model:** {info.get('name', 'Unknown')}")
+                            st.write(f"• **Provider:** {info.get('provider', 'Unknown')}")
+                            st.write(f"• **Type:** {info.get('type', 'Unknown').title()}")
+                else:
+                    st.info("🎯 Auto mode selects the best available Gemini model", icon="ℹ️")
+                
+                # Show all available models in expander
+                with st.expander("📋 View All Available Models"):
+                    for i, model_key in enumerate(available_models, 1):
+                        if model_key in model_info:
+                            info = model_info[model_key]
+                            st.write(f"{i}. **{model_key}**")
+                            st.caption(f"   {info.get('name', 'Unknown')}")
+                        else:
+                            st.write(f"{i}. {model_key}")
+                
+            else:
+                st.error("No Gemini models available", icon="❌")
+                with st.container(border=True):
+                    st.write("**Please ensure:**")
+                    st.write("• Google Gemini API key is configured")
+                    st.write("• Models are properly configured in the backend")
+                selected_model = None
             
             # Model refresh button
-            if st.button("🔄 Refresh Models"):
+            if st.button("🔄 Refresh Models", type="secondary", use_container_width=True):
                 with st.spinner("Refreshing models..."):
                     try:
                         refresh_response = requests.post(f"{BASE_URL}/refresh-models", timeout=30)
@@ -160,14 +146,14 @@ def main():
                     except Exception as e:
                         st.error(f"Error refreshing models: {str(e)}")
         else:
-            st.error("❌ Cannot connect to backend")
+            st.error("Cannot connect to backend", icon="❌")
             selected_model = None
     
     # Main content area
-    col1, col2 = st.columns([1, 1])
+    main_col1, main_col2 = st.columns([1.2, 0.8], gap="large")
     
-    with col1:
-        st.header("🔗 Repository Input")
+    with main_col1:
+        st.header("🔗 Repository Input", divider="green")
         
         # GitHub URL input
         repo_url = st.text_input(
@@ -187,28 +173,92 @@ def main():
                 url_valid = False
             else:
                 st.success("✅ Valid GitHub URL format")
+                # Extract repo info
+                repo_parts = repo_url.split('/')
+                if len(repo_parts) >= 5:
+                    username = repo_parts[-2]
+                    repo_name = repo_parts[-1]
+                    with st.container(border=True):
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            st.metric("Username", username)
+                        with col2:
+                            st.metric("Repository", repo_name)
         
         # Generate button
+        can_generate = repo_url and url_valid and models_data and models_data.get('available_models')
+        
+        st.markdown("---")
+        
         generate_clicked = st.button(
-            "🚀 Generate README",
-            disabled=not (repo_url and url_valid and models_data),
-            type="primary"
+            "🚀 Generate README with Gemini AI",
+            disabled=not can_generate,
+            type="primary",
+            use_container_width=True,
+            help="Generate a professional README using Google Gemini AI" if can_generate else "Please enter a valid repository URL and ensure models are available"
         )
     
-    with col2:
-        st.header("ℹ️ Instructions")
-        st.markdown("""
-        1. **Enter Repository URL**: Paste the GitHub repository URL
-        2. **Choose Model**: Select an AI model or use auto-selection
-        3. **Generate**: Click the generate button and wait for processing
-        4. **Download/Copy**: Get your README file when ready
+    with main_col2:
+        st.header("ℹ️ Instructions", divider="blue")
         
-        **Supported file types:**
-        - Python, JavaScript, TypeScript, JSON
-        - HTML, CSS, Go, Java, C/C++
-        - PHP, Ruby, Swift, Kotlin
-        - Configuration files (YAML, requirements.txt, etc.)
-        """)
+        # Instructions in numbered steps
+        with st.container(border=True):
+            st.markdown("""
+            **Step-by-step guide:**
+            
+            1️⃣ **Enter Repository URL**  
+            Paste the GitHub repository URL
+            
+            2️⃣ **Choose Gemini Model**  
+            Select a specific model or use auto-selection
+            
+            3️⃣ **Generate**  
+            Click the generate button and wait for AI processing
+            
+            4️⃣ **Download/Copy**  
+            Get your professionally generated README
+            """)
+        
+        # Features highlight
+        st.subheader("✨ Powered by Google Gemini AI")
+        features = [
+            "🔍 Advanced code analysis",
+            "📝 Professional documentation generation", 
+            "📊 Multiple output formats",
+            "🎯 Smart content optimization"
+        ]
+        
+        for feature in features:
+            st.write(feature)
+        
+        # Supported file types
+        with st.expander("📁 Supported File Types"):
+            file_types = [
+                "Python (.py)", "JavaScript (.js, .jsx)", "TypeScript (.ts, .tsx)",
+                "JSON (.json)", "HTML (.html)", "CSS (.css)", "Go (.go)",
+                "Java (.java)", "C/C++ (.c, .cpp, .h)", "PHP (.php)",
+                "Ruby (.rb)", "Swift (.swift)", "Kotlin (.kt)",
+                "YAML (.yml, .yaml)", "Requirements (requirements.txt)"
+            ]
+            
+            for file_type in file_types:
+                st.write(f"• {file_type}")
+        
+        # Processing limits
+        with st.expander("📋 Processing Limits"):
+            limits = [
+                ("Max files", "20 per repository"),
+                ("Max file size", "10 MB per file"),
+                ("Max total size", "50 MB per repository"),
+                ("Timeout", "2 minutes per request")
+            ]
+            
+            for limit_name, limit_value in limits:
+                col1, col2 = st.columns([1, 1])
+                with col1:
+                    st.write(f"**{limit_name}:**")
+                with col2:
+                    st.write(limit_value)
     
     # Generation process
     if generate_clicked:
@@ -218,107 +268,210 @@ def main():
             st.error("Please enter a valid GitHub repository URL")
         else:
             # Determine which model to use
-            model_to_use = None if selected_model == "Auto (Recommended)" else selected_model
+            model_to_use = None if selected_model == "Auto (Best Recommended)" else selected_model
             
             # Show loading state
-            with st.spinner("🔄 Generating README... This may take a few minutes."):
-                progress_bar = st.progress(0)
-                status_text = st.empty()
+            status_container = st.container()
+            
+            with status_container:
+                st.info("🤖 **Gemini AI is analyzing your repository and generating README...**", icon="⏳")
+                
+                # Progress bar and status
+                progress_bar = st.progress(0, text="Starting generation...")
                 
                 # Simulate progress updates
-                for i in range(10):
-                    progress_bar.progress((i + 1) * 10)
-                    if i < 3:
-                        status_text.text("📥 Fetching repository contents...")
-                    elif i < 7:
-                        status_text.text("🤖 AI is analyzing your code...")
-                    else:
-                        status_text.text("📝 Generating README content...")
-                    time.sleep(0.5)
+                progress_steps = [
+                    ("🔍 Connecting to GitHub...", 12),
+                    ("📥 Fetching repository contents...", 25),
+                    ("📊 Analyzing code structure...", 37),
+                    ("🤖 Gemini AI processing...", 50),
+                    ("📝 Generating documentation...", 62),
+                    ("✨ Finalizing README...", 75),
+                    ("🎯 Optimizing content...", 87),
+                    ("📋 Preparing output...", 100)
+                ]
+                
+                for step_text, progress_val in progress_steps:
+                    progress_bar.progress(progress_val, text=step_text)
+                    time.sleep(0.6)
                 
                 # Make the API call
                 result = generate_readme(repo_url, model_to_use)
-                progress_bar.progress(100)
-                status_text.text("✅ Generation complete!")
+                progress_bar.progress(100, text="✅ Generation complete!")
             
             # Clear progress indicators
-            progress_bar.empty()
-            status_text.empty()
+            status_container.empty()
             
             # Handle results
             if "error" in result:
-                st.error(f"❌ Error: {result['error']}")
-            else:
-                st.success("🎉 README generated successfully!")
+                st.error(f"❌ **Error:** {result['error']}", icon="🚨")
                 
-                # Show generation info
-                with st.expander("📊 Generation Details", expanded=False):
-                    col1, col2, col3 = st.columns(3)
-                    with col1:
-                        st.metric("Model Used", result.get('model_used', 'Unknown'))
-                    with col2:
-                        st.metric("Provider", result.get('provider', 'Unknown'))
-                    with col3:
-                        recommended = "✅" if result.get('is_recommended', False) else "⚪"
-                        st.metric("Recommended", recommended)
+                # Show troubleshooting tips
+                with st.expander("🔧 Troubleshooting Tips", expanded=True):
+                    st.markdown("""
+                    **Common issues and solutions:**
+                    
+                    🔍 **Repository not found**  
+                    Check if the URL is correct and the repository is public
+                    
+                    ⏰ **Timeout error**  
+                    Try again - large repositories may take time to process
+                    
+                    🔑 **API error**  
+                    Ensure your Gemini API key is valid and has sufficient quota
+                    
+                    🤖 **Model error**  
+                    Try refreshing models or selecting a different one
+                    """)
+            else:
+                # Success with balloons
+                st.balloons()
+                st.success("🎉 **README generated successfully with Gemini AI!**", icon="✅")
+                
+                # Show generation info in metrics
+                st.subheader("📊 Generation Details")
+                
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Model Used", result.get('model_used', 'Unknown'))
+                with col2:
+                    st.metric("Model Name", result.get('model_name', 'Unknown'))
+                with col3:
+                    st.metric("Provider", result.get('provider', 'Unknown'))
+                with col4:
+                    recommended = "Yes" if result.get('is_recommended', False) else "No"
+                    st.metric("Recommended", recommended)
                 
                 # Display and download options
                 readme_content = result.get('readme', '')
                 
                 if readme_content:
+                    st.divider()
+                    
                     # Tabs for different views
-                    tab1, tab2, tab3 = st.tabs(["📋 Preview", "💾 Download", "📄 Raw Content"])
+                    tab1, tab2, tab3 = st.tabs(["👀 **Preview**", "💾 **Download**", "📄 **Raw HTML**"])
                     
                     with tab1:
-                        st.subheader("README Preview")
-                        # Display HTML content
-                        st.components.v1.html(
-                            f"<div style='max-height: 600px; overflow-y: auto; padding: 1rem; border: 1px solid #ddd; border-radius: 0.5rem;'>{readme_content}</div>",
-                            height=650,
-                            scrolling=True
-                        )
+                        st.info("📋 **README Preview** - This is how your README will look when rendered", icon="👀")
+                        
+                        # Display HTML content in container
+                        with st.container(border=True):
+                            st.components.v1.html(
+                                f"""
+                                <div style='
+                                    max-height: 600px; 
+                                    overflow-y: auto; 
+                                    padding: 1.5rem; 
+                                    background-color: white;
+                                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                                '>
+                                    {readme_content}
+                                </div>
+                                """,
+                                height=650,
+                                scrolling=True
+                            )
                     
                     with tab2:
-                        st.subheader("Download Options")
+                        st.info("💾 **Download Options** - Choose your preferred format", icon="📥")
                         
                         # Create download buttons
-                        col1, col2 = st.columns(2)
+                        col1, col2, col3 = st.columns(3)
                         
                         with col1:
+                            st.markdown("**📄 HTML File**")
+                            st.caption("Styled HTML with CSS")
                             # Download as HTML
-                            html_content = f"<!DOCTYPE html>\n<html>\n<head>\n<title>README</title>\n</head>\n<body>\n{readme_content}\n</body>\n</html>"
+                            html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>README</title>
+    <style>
+        body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; margin: 2rem; }}
+        h1, h2, h3 {{ color: #333; }}
+        pre {{ background-color: #f4f4f4; padding: 1rem; border-radius: 0.3rem; overflow-x: auto; }}
+        code {{ background-color: #f4f4f4; padding: 0.2rem 0.4rem; border-radius: 0.2rem; }}
+        table {{ border-collapse: collapse; width: 100%; }}
+        th, td {{ border: 1px solid #ddd; padding: 0.5rem; text-align: left; }}
+        th {{ background-color: #f2f2f2; }}
+    </style>
+</head>
+<body>
+{readme_content}
+</body>
+</html>"""
                             st.download_button(
-                                label="📄 Download as HTML",
+                                label="Download HTML",
                                 data=html_content,
                                 file_name="README.html",
-                                mime="text/html"
+                                mime="text/html",
+                                use_container_width=True
                             )
                         
                         with col2:
+                            st.markdown("**📝 Markdown File**")
+                            st.caption("Plain text format")
                             # Download as plain text (stripped HTML)
                             import re
                             plain_text = re.sub('<[^<]+?>', '', readme_content)
                             plain_text = re.sub(r'\s+', ' ', plain_text).strip()
+                            # Add some basic formatting back
+                            plain_text = plain_text.replace('# ', '\n# ').replace('## ', '\n## ').replace('### ', '\n### ')
                             st.download_button(
-                                label="📝 Download as Text",
+                                label="Download Markdown",
                                 data=plain_text,
-                                file_name="README.txt",
-                                mime="text/plain"
+                                file_name="README.md",
+                                mime="text/markdown",
+                                use_container_width=True
                             )
+                        
+                        with col3:
+                            st.markdown("**🔤 Raw HTML**")
+                            st.caption("HTML content only")
+                            # Download raw HTML
+                            st.download_button(
+                                label="Download Raw HTML",
+                                data=readme_content,
+                                file_name="README_raw.html",
+                                mime="text/html",
+                                use_container_width=True
+                            )
+                        
+                        # File size information
+                        st.divider()
+                        col1, col2, col3 = st.columns(3)
+                        with col1:
+                            st.metric("HTML Size", f"{len(html_content):,} chars")
+                        with col2:
+                            st.metric("Markdown Size", f"{len(plain_text):,} chars")
+                        with col3:
+                            st.metric("Raw HTML Size", f"{len(readme_content):,} chars")
                     
                     with tab3:
-                        st.subheader("Raw HTML Content")
+                        st.info("📄 **Raw HTML Content** - Copy this content for use in your projects", icon="📋")
+                        
+                        # Show character count
+                        st.metric("Character Count", f"{len(readme_content):,}")
+                        
+                        # Text area with content
                         st.text_area(
-                            "Copy the content below:",
+                            "HTML Content:",
                             value=readme_content,
                             height=400,
-                            help="You can copy this HTML content and paste it wherever needed"
+                            help="Copy this HTML content and paste it wherever needed",
+                            label_visibility="collapsed"
                         )
                         
-                        # Copy button (using JavaScript)
-                        copy_button = st.button("📋 Copy to Clipboard")
-                        if copy_button:
-                            st.write("Content copied! (Use Ctrl+C to copy from the text area above)")
+                        # Additional options
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            if st.button("📋 How to Copy", use_container_width=True):
+                                st.toast("Use Ctrl+A to select all, then Ctrl+C to copy!", icon="💡")
+                        with col2:
+                            if st.button("🔄 Generate New Version", type="secondary", use_container_width=True):
+                                st.rerun()
 
 if __name__ == "__main__":
     main()
