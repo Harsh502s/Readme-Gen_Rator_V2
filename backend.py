@@ -5,7 +5,6 @@ from flask_cors import CORS
 from dotenv import load_dotenv
 from langchain_core.prompts import PromptTemplate
 from github import Github
-from langchain_ollama import OllamaLLM
 import google.generativeai as genai
 import ast
 
@@ -16,13 +15,12 @@ app = Flask(__name__)
 CORS(app)
 
 # Configuration constants
-
 MAX_FILES = int(os.getenv("MAX_FILES", 20))  # Default to 20 files
 MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE", 10485760))  # Default to 10 MB
 MAX_TOTAL_SIZE = int(os.getenv("MAX_TOTAL_SIZE", 52428800))  # Default to 50 MB
 
-# Recommended Gemini models
-RECOMMENDED_GEMINI_MODELS = ast.literal_eval(os.getenv("GEMINI_MODELS", "{}"))
+# Available models configuration
+AVAILABLE_MODELS = ast.literal_eval(os.getenv("AVAILABLE_MODELS", "{}"))
 
 # Initialize GitHub
 github_token = os.getenv("GITHUB_ACCESS_TOKEN")
@@ -33,76 +31,73 @@ else:
     print("✓ GitHub API configured")
 g = Github(github_token)
 
-# Initialize Google Gemini
-gemini_api_key = os.getenv("GOOGLE_GEMINI_API_KEY")
-if gemini_api_key:
-    genai.configure(api_key=gemini_api_key)
-    print("✓ Google Gemini API configured")
+# Initialize API
+api_key = os.getenv("GOOGLE_GEMINI_API_KEY")
+if api_key:
+    genai.configure(api_key=api_key)
+    print("✓ API configured")
 else:
-    print("⚠ Google Gemini API key not found. Gemini models will not be available.")
+    print("⚠ API key not found. Models will not be available.")
 
 def test_model_availability():
     """Test which models are available and working"""
     available_models = {}
     
-    # Get Gemini models from predefined list
-    gemini_models = RECOMMENDED_GEMINI_MODELS if gemini_api_key else {}
+    # Get models from configuration
+    models = AVAILABLE_MODELS if api_key else {}
     
+    print(f"Testing {len(models)} models for availability...")
     
-    print(f"Testing {len(gemini_models)} models for availability...")
-    
-    for model_key, model_name in gemini_models.items():
+    for model_key, model_name in models.items():
         try:
-            # Test Gemini models
-            if gemini_api_key:
+            if api_key:
                 try:
                     test_model = genai.GenerativeModel(model_name)
                     # Test with a simple prompt
                     test_response = test_model.generate_content("Hello")
                     if test_response and test_response.text:
                         available_models[model_key] = model_name
-                        print(f"✓ Gemini model '{model_key}' is available and working")
+                        print(f"✓ Model '{model_key}' is available and working")
                     else:
-                        print(f"✗ Gemini model '{model_key}' returned empty response")
+                        print(f"✗ Model '{model_key}' returned empty response")
                 except Exception as e:
-                    print(f"✗ Gemini model '{model_key}' failed test: {e}")
+                    print(f"✗ Model '{model_key}' failed test: {e}")
             else:
-                print(f"✗ Gemini model '{model_key}' skipped: API key not configured")
+                print(f"✗ Model '{model_key}' skipped: API key not configured")
         except Exception as e:
             print(f"✗ Model '{model_key}' is not available: {e}")
     
     if not available_models:
-        print("Error: No models are available. Please make sure Ollama is running and models are installed, or configure Gemini API key.")
+        print("Error: No models are available. Please configure API key.")
         exit(1)
     
-    return available_models, gemini_models
+    return available_models
 
 # Test models at startup
-working_models, gemini_model_list = test_model_availability()
+working_models = test_model_availability()
 print(f"Working models: {list(working_models.keys())}")
 
-def get_llm_instance(model_choice):
-    """Get LLM instance based on user's model choice"""
+def get_model_instance(model_choice):
+    """Get model instance based on user's model choice"""
     if model_choice not in working_models:
         raise ValueError(f"Model '{model_choice}' is not available or not working. Available models: {list(working_models.keys())}")
     
     model_name = working_models[model_choice]
     
     try:
-        # Return Gemini model instance
-        gemini_model = genai.GenerativeModel(model_name)
-        print(f"Successfully initialized {model_name} (Gemini) model")
-        return {"type": "gemini", "model": gemini_model, "name": model_name}
+        model = genai.GenerativeModel(model_name)
+        print(f"Successfully initialized {model_name} model")
+        return {"model": model, "name": model_name}
     except Exception as e:
         raise Exception(f"Error initializing {model_name}: {e}")
 
-def generate_content_with_model(llm_instance, prompt_text):
-    """Generate content using either Gemini or Ollama model"""
+def generate_content_with_model(model_instance, prompt_text):
+    """Generate content using model"""
     try:
-        response = llm_instance["model"].generate_content(prompt_text)
+        response = model_instance["model"].generate_content(prompt_text)
         return response.text
     except Exception as e:
-        raise Exception(f"Error generating content with {llm_instance['name']}: {e}")
+        raise Exception(f"Error generating content with {model_instance['name']}: {e}")
 
 def get_repo_contents(repo_url):
     """Fetches the contents of a GitHub repository with size and count limits."""
@@ -172,22 +167,13 @@ def home():
 def get_available_models():
     """Endpoint to get available models with detailed information"""
     model_info = {}
-    gemini_models_info = []
     
     for model_key in working_models.keys():
-        if model_key in gemini_model_list:
-            model_info[model_key] = {
-                "name": working_models[model_key],
-                "provider": "Google Gemini",
-                "type": "gemini"
-            }
-            gemini_models_info.append({
-                "key": model_key,
-                "name": working_models[model_key],
-                "provider": "Google Gemini"
-            })
-        else:
-            pass
+        model_info[model_key] = {
+            "name": working_models[model_key],
+            "provider": "AI Model",
+            "type": "generative"
+        }
     
     return jsonify({
         "available_models": list(working_models.keys()),
@@ -197,11 +183,11 @@ def get_available_models():
 @app.route('/refresh-models', methods=['POST'])
 def refresh_models():
     """Endpoint to refresh and re-test model availability"""
-    global working_models, gemini_model_list
+    global working_models
     
     print("Refreshing model availability...")
     try:
-        working_models, gemini_model_list = test_model_availability()
+        working_models = test_model_availability()
         
         return jsonify({
             "success": True,
@@ -221,26 +207,21 @@ def generate_readme():
     data = request.json
     repo_url = data.get('repo_url')
     
-    # Default to best recommended Gemini model, fallback to first available model
+    # Default to first available model or preferred order
     default_model = None
-    gemini_models = [k for k in working_models.keys() if k in gemini_model_list]
+    available_model_keys = list(working_models.keys())
     
-    # Prioritize recommended models in order of preference
-    recommended_order = [ "gemini-2.5-pro","gemini-2.0-flash","gemini-2.0-flash-thinking-exp",
-                        "gemini-2.0-flash-exp","gemini-1.5-flash-latest"]
+    # Prioritize models in order of preference if configured
+    preferred_order = ["model-pro", "model-flash", "model-standard"]
     
-    for recommended in recommended_order:
-        if recommended in gemini_models:
-            default_model = recommended
+    for preferred in preferred_order:
+        if preferred in available_model_keys:
+            default_model = preferred
             break
     
-    # If no recommended Gemini model is available, use first available Gemini model
-    if not default_model and gemini_models:
-        default_model = gemini_models[0]
-    
-    # If no Gemini models, use first available model
-    if not default_model:
-        default_model = list(working_models.keys())[0] if working_models else None
+    # If no preferred model is available, use first available model
+    if not default_model and available_model_keys:
+        default_model = available_model_keys[0]
     
     model_choice = data.get('model', default_model)
 
@@ -269,9 +250,9 @@ def generate_readme():
 
     print(f"Retrieved {len(repo_contents)} files")
 
-    # Get the appropriate LLM instance
+    # Get the appropriate model instance
     try:
-        llm_instance = get_llm_instance(model_choice)
+        model_instance = get_model_instance(model_choice)
     except Exception as e:
         return jsonify({"error": f"Error initializing model: {str(e)}"}), 500
 
@@ -297,7 +278,7 @@ def generate_readme():
         - Use tables for structured data
         - Include proper paragraph tags and line breaks
         - Add emphasis with <strong> and <em> tags where appropriate
-        - **CRITICAL: Do NOT include any line breaks (\n) or newline characters in your response**
+        - **CRITICAL: Do NOT include any line breaks (\\n) or newline characters in your response**
         - **Generate the entire HTML content as a single continuous line**
         - **Use proper HTML spacing and indentation through HTML structure, not line breaks**
 
@@ -418,7 +399,7 @@ def generate_readme():
 
         **TASK:** Based on the above repository information and guidelines, generate a comprehensive, professional README file containing ONLY the HTML body content (no <html>, <head>, or <body> tags). Analyze the code files to understand the project's purpose, technology stack, and functionality, then create documentation that would help both developers and users understand and use this project effectively.
 
-        **OUTPUT:** Provide ONLY the HTML body content as a single continuous line without any line breaks (\n) or newline characters. The content should be properly structured with HTML tags but formatted as one unbroken string that can be directly inserted into an HTML body element.
+        **OUTPUT:** Provide ONLY the HTML body content as a single continuous line without any line breaks (\\n) or newline characters. The content should be properly structured with HTML tags but formatted as one unbroken string that can be directly inserted into an HTML body element.
         """
     # Format the file contents for the prompt
     formatted_files = ""
@@ -440,15 +421,13 @@ def generate_readme():
     final_prompt = template.format(repo_url=repo_url, file_contents=formatted_files)
 
     try:
-        readme = generate_content_with_model(llm_instance, final_prompt)
+        readme = generate_content_with_model(model_instance, final_prompt)
         readme = re.sub(r'\n+', ' ', readme)  # Remove any newlines in the response
         print("Successfully generated README")
         return jsonify({
             "readme": readme,
             "model_used": model_choice,
-            "model_name": working_models[model_choice],
-            "provider": "Google Gemini" if model_choice in gemini_model_list else "Ollama",
-            "is_recommended": model_choice in RECOMMENDED_GEMINI_MODELS
+            "model_name": working_models[model_choice]
         })
         
     except Exception as e:
@@ -462,4 +441,4 @@ if __name__ == '__main__':
     print(f"- Max file size: {MAX_FILE_SIZE} bytes")
     print(f"- Max total size: {MAX_TOTAL_SIZE} bytes")
     print(f"- Working models: {list(working_models.keys())}")
-    app.run(debug=False, port=5000, host='0.0.0.0')
+    app.run(debug=True, port=5000, host='0.0.0.0')
