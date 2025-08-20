@@ -242,6 +242,95 @@ function App() {
         )}
       </main>
 
+      {/* Separate Information Section */}
+      <main className="info-content">
+        <div className="limitations-container">
+          <div className="guide-section">
+            <h3>📋 Step-by-step guide:</h3>
+            <div className="guide-steps">
+              <div className="guide-step">
+                <span className="step-number">1️⃣</span>
+                <div>
+                  <strong>Enter Repository URL</strong>
+                  <p>Paste the GitHub repository URL</p>
+                </div>
+              </div>
+              <div className="guide-step">
+                <span className="step-number">2️⃣</span>
+                <div>
+                  <strong>Choose Gemini Model</strong>
+                  <p>Select a specific model or use auto-selection</p>
+                </div>
+              </div>
+              <div className="guide-step">
+                <span className="step-number">3️⃣</span>
+                <div>
+                  <strong>Generate</strong>
+                  <p>Click the generate button and wait for AI processing</p>
+                </div>
+              </div>
+              <div className="guide-step">
+                <span className="step-number">4️⃣</span>
+                <div>
+                  <strong>Download/Copy</strong>
+                  <p>Get your professionally generated README</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="features-limitations">
+            <div className="features-section">
+              <h3>✨ Features:</h3>
+              <div className="features-grid">
+                <div className="feature-item">
+                  <span className="feature-icon">✨</span>
+                  <span>Powered by Google Gemini AI</span>
+                </div>
+                <div className="feature-item">
+                  <span className="feature-icon">🔍</span>
+                  <span>Advanced code analysis</span>
+                </div>
+                <div className="feature-item">
+                  <span className="feature-icon">📝</span>
+                  <span>Professional documentation generation</span>
+                </div>
+                <div className="feature-item">
+                  <span className="feature-icon">📊</span>
+                  <span>Multiple output formats</span>
+                </div>
+                <div className="feature-item">
+                  <span className="feature-icon">🎯</span>
+                  <span>Smart content optimization</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="limitations-section">
+              <h3>⚠️ Technical Limitations:</h3>
+              <div className="limitations-grid">
+                <div className="limitation-item">
+                  <strong>Max files:</strong>
+                  <span>20 per repository</span>
+                </div>
+                <div className="limitation-item">
+                  <strong>Max file size:</strong>
+                  <span>10 MB per file</span>
+                </div>
+                <div className="limitation-item">
+                  <strong>Max total size:</strong>
+                  <span>50 MB per repository</span>
+                </div>
+                <div className="limitation-item">
+                  <strong>Timeout:</strong>
+                  <span>2 minutes per request</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
       <footer className="App-footer">
         <p>Built with React and powered by Google's Gemini AI 🤖</p>
       </footer>
