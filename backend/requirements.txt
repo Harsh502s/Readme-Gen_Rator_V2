@@ -1,0 +1,10 @@
+flask
+flask-cors
+python-dotenv
+pygithub
+google-genai
+streamlit
+pypdf
+flask_sqlalchemy
+sqlalchemy
+psycopg2-binary
