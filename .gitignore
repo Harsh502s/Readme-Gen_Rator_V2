@@ -1,0 +1,26 @@
+# Environments
+*venv/
+.env
+backend/.env
+frontend/.env
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Node
+frontend/node_modules/
+frontend/build/
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/coverage/
+
+# OS
+.DS_Store
+Thumbs.db
