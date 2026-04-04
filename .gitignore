@@ -209,3 +209,7 @@ __marimo__/
 # Python Files
 model_checker.py
 text.txt
+
+# React Native Files
+frontend/node_modules
+frontend/package-lock.json

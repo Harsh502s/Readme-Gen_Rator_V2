@@ -1,8 +1,0 @@
-flask
-flask-cors
-python-dotenv
-langchain-core
-langchain-ollama
-pygithub
-google-generativeai
-streamlit
