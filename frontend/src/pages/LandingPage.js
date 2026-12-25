@@ -30,7 +30,7 @@ export default function LandingPage() {
 
           <div className="hero-cta">
             <Link to={ctaLink} className="btn-primary-glow">
-              {currentUser ? 'Go to Dashboard →' : 'Start Free Trial →'}
+              {currentUser ? 'Go to Dashboard →' : 'Get Started →'}
             </Link>
             <a href="#how-it-works" className="btn-outline-glass">
               Learn How It Works

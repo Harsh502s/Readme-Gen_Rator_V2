@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useAuth } from '../contexts/AuthContext';
 import './GeneratorPage.css';
 
 const REACT_APP_API_URL = process.env.REACT_APP_API_URL || 'http://127.0.0.1:5000';
 
 export default function GeneratorPage() {
+  const { currentUser } = useAuth();
   const [repoUrl, setRepoUrl] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [availableModels, setAvailableModels] = useState([]);
@@ -22,8 +24,8 @@ export default function GeneratorPage() {
 
   const checkBackendStatus = async () => {
     try {
-      const response = await axios.get(`${REACT_APP_API_URL}/healthchecker`);
-      if (response.data.status === 'Backend is running!') {
+      const response = await axios.get(`${REACT_APP_API_URL}/health`);
+      if (response.data.status === 'ok') {
         setBackendStatus('connected');
       } else {
         setBackendStatus('disconnected');
@@ -42,21 +44,6 @@ export default function GeneratorPage() {
       }
     } catch (err) {
       console.error('Error fetching models:', err);
-    }
-  };
-
-  const refreshModels = async () => {
-    try {
-      setError('');
-      const response = await axios.post(`${REACT_APP_API_URL}/refresh-models`);
-      if (response.data.success) {
-        setAvailableModels(response.data.available_models);
-        if (response.data.available_models.length > 0) {
-          setSelectedModel(response.data.available_models[0]);
-        }
-      }
-    } catch (err) {
-      setError('Error refreshing models: ' + (err.response?.data?.error || err.message));
     }
   };
 
@@ -81,16 +68,18 @@ export default function GeneratorPage() {
     setGeneratedReadme('');
 
     try {
-      const response = await axios.post(`${REACT_APP_API_URL}/generate-readme`, {
-        repo_url: repoUrl.trim(),
-        model: selectedModel
-      });
+      const token = await currentUser.getIdToken();
+      const response = await axios.post(
+        `${REACT_APP_API_URL}/generate-readme`,
+        { repo_url: repoUrl.trim(), model: selectedModel },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
 
       if (response.data.readme) {
         setGeneratedReadme(response.data.readme);
       }
     } catch (err) {
-      setError('Error generating README: ' + (err.response?.data?.error || err.message));
+      setError('Error generating README: ' + (typeof err.response?.data?.detail === 'string' ? err.response.data.detail : 'Check the repository URL and try again.'));
     } finally {
       setIsGenerating(false);
     }
@@ -159,9 +148,6 @@ export default function GeneratorPage() {
                       <option key={model} value={model}>{model}</option>
                     ))}
                   </select>
-                  <button onClick={refreshModels} className="icon-btn" title="Refresh Models">
-                    🔄
-                  </button>
                 </div>
               </div>
 
