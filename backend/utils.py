@@ -1,14 +1,7 @@
 import json
-import io
 import logging
 
 logger = logging.getLogger(__name__)
-
-try:
-    from pypdf import PdfReader
-    PDF_SUPPORT = True
-except ImportError:
-    PDF_SUPPORT = False
 
 def convert_notebook_to_python(notebook_content: str) -> str:
     """Convert Jupyter notebook JSON content to Python code"""
@@ -60,7 +53,7 @@ def convert_notebook_to_python(notebook_content: str) -> str:
                     for line in content.split('\n'):
                         python_code.append(f"# {line}")
                         
-        python_code.append(f"\n# === Notebook Summary ===")
+        python_code.append("\n# === Notebook Summary ===")
         python_code.append(f"# Total cells: {len(notebook_json.get('cells', []))}")
         python_code.append(f"# Code cells: {cell_count}")
         
@@ -68,36 +61,3 @@ def convert_notebook_to_python(notebook_content: str) -> str:
     except Exception as e:
         logger.error(f"Notebook conversion failed: {e}")
         return f"# Error converting notebook: {e}"
-
-def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
-    """Extract text content from PDF bytes"""
-    if not PDF_SUPPORT:
-        return "PDF parsing not available - pypdf library not installed"
-    
-    try:
-        pdf_file_like = io.BytesIO(pdf_bytes)
-        reader = PdfReader(pdf_file_like)
-        full_text = ""
-        
-        for page_num, page in enumerate(reader.pages):
-            page_text = page.extract_text() or ""
-            if page_text:
-                full_text += f"\n--- Page {page_num + 1} ---\n{page_text}"
-                
-        return full_text.strip()
-    except Exception as e:
-        logger.error(f"Error parsing PDF: {e}")
-        return f"Error parsing PDF: {str(e)}"
-
-def simple_extractive_summary(text: str, max_sentences: int = 5) -> str:
-    """Simple fallback summarization method"""
-    if not text.strip():
-        return "No content available"
-    
-    sentences = text.split('. ')
-    meaningful_sentences = [s.strip() for s in sentences if len(s.strip()) > 20]
-    
-    if not meaningful_sentences:
-        return text[:500]
-        
-    return '. '.join(meaningful_sentences[:max_sentences]) + '.'
