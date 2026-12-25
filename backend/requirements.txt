@@ -1,10 +1,8 @@
-flask
-flask-cors
+fastapi
+uvicorn
 python-dotenv
 pygithub
 google-genai
-streamlit
-pypdf
-flask_sqlalchemy
-sqlalchemy
-psycopg2-binary
+google-auth
+requests
+groq

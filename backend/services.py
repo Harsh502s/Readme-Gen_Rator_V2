@@ -1,143 +1,60 @@
+"""Fetch a public repo's files and build the README prompt."""
 import logging
-from typing import Dict, Any, Optional
+import re
+from pathlib import Path
 
-from config import Config
-from github import Github
-from google import genai
-from utils import convert_notebook_to_python, extract_text_from_pdf_bytes, simple_extractive_summary, PDF_SUPPORT
+from github import Github, GithubException
+
+import config
+from utils import convert_notebook_to_python
 
 logger = logging.getLogger(__name__)
 
-# Reinitialize genai client natively
-genai_client = genai.Client(api_key=Config.GEMINI_API_KEY) if Config.GEMINI_API_KEY else None
-github_client = Github(Config.GITHUB_TOKEN) if Config.GITHUB_TOKEN else None
+TEXT_EXT = (".py", ".js", ".jsx", ".ts", ".tsx", ".json", ".txt", ".md", ".yaml", ".yml",
+            ".html", ".css", ".go", ".java", ".cpp", ".c", ".toml")
+URL_RE = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
+TEMPLATE = (Path(__file__).parent / "template.txt").read_text("utf-8")
 
-def test_model_availability() -> Dict[str, str]:
-    working_models = {}
-    if not genai_client:
-        logger.error("API key not found. Models unavailable.")
-        return working_models
-        
+
+class RepoError(ValueError):
+    """The repository cannot be documented (missing, private, empty)."""
+
+
+def parse_repo_url(url: str) -> str:
+    """Return 'owner/name' for a github.com repo URL, else raise ValueError."""
+    match = URL_RE.match(url.strip())
+    if not match:
+        raise ValueError("Enter a URL like https://github.com/owner/repo")
+    return f"{match[1]}/{match[2]}"
+
+
+def get_repo_contents(repo_name: str) -> dict[str, str]:
+    """Root-level text files of a public repo, within the configured size caps."""
     try:
-        models_list = genai_client.models.list()
-        for m in models_list:
-            name_lower = m.name.lower()
-            
-            # Stringent filtering for core text models
-            is_valid = (
-                "gemini" in name_lower and
-                "vision" not in name_lower and
-                "audio" not in name_lower and
-                "experimental" not in name_lower and
-                "preview" not in name_lower and
-                "thinking" not in name_lower
-            )
-            
-            if is_valid:
-                display = getattr(m, 'display_name', None) or m.name.split('models/')[-1]
-                if display not in working_models:
-                    working_models[display] = m.name
-                    
-            if len(working_models) >= 10:
-                break
-                
-        logger.info(f"Dynamically loaded {len(working_models)} top models.")
-    except Exception as e:
-        logger.error(f"Failed to fetch models dynamically: {e}")
-        working_models = {
-            "Gemini 2.5 Flash": "gemini-2.5-flash",
-            "Gemini 2.5 Pro": "gemini-2.5-pro"
-        }
-            
-    return working_models
-
-def ask_genai_summary(text: str, model_name: str, max_length: int = 1000) -> str:
-    """Summarize a large text using the Gemini model"""
-    if len(text) <= max_length: return text
-    
-    if not genai_client:
-        return simple_extractive_summary(text)
-        
-    try:
-        prompt = f"Please provide a concise summary of the following text content. Focus on key points and main topics:\n\n{text[:4000]}"
-        res = genai_client.models.generate_content(model=model_name, contents=prompt)
-        return res.text if res.text else simple_extractive_summary(text)
-    except Exception as e:
-        logger.warning(f"Summarization failed, using fallback: {e}")
-        return simple_extractive_summary(text)
-
-def get_repo_contents(repo_url: str, model_name: Optional[str] = None) -> Dict[str, str]:
-    """Fetches repository files based config limits, processing pdf/ipynb appropriately"""
-    if not github_client:
-        raise ValueError("GitHub access token not configured.")
-        
-    repo_name = '/'.join(repo_url.rstrip('/').split('/')[-2:])
-    repo = github_client.get_repo(repo_name)
-    
-    all_contents = {}
-    total_size = 0
-    file_count = 0
-    
-    for file in repo.get_contents(""):
-        if file_count >= Config.MAX_FILES or total_size >= Config.MAX_TOTAL_SIZE:
-            logger.info("Reached processing limits.")
+        repo = Github(config.GITHUB_TOKEN).get_repo(repo_name)
+        if repo.private:  # free-tier LLM providers may keep prompts
+            raise RepoError("Private repositories are not supported.")
+        entries = repo.get_contents("")
+    except GithubException as error:
+        raise RepoError("Repository not found or not accessible.") from error
+    files, total = {}, 0
+    for entry in entries:
+        if len(files) >= config.MAX_FILES or total >= config.MAX_TOTAL_CHARS:
             break
-            
-        if file.type != "file" or file.size > Config.MAX_FILE_SIZE:
+        if entry.type != "file" or not entry.name.lower().endswith(TEXT_EXT + (".ipynb",)):
             continue
-            
-        regular_ext = ('.py', '.js', '.jsx', '.ts', '.tsx', '.json', 'package.json', '.txt', '.md',
-                       'requirements.txt', '.yaml', '.yml', '.html', '.css', '.go', '.java', '.cpp', '.c')
-        
-        try:
-            if file.path.endswith(regular_ext):
-                content = file.decoded_content.decode('utf-8', errors='ignore')
-                if total_size + len(content) <= Config.MAX_TOTAL_SIZE:
-                    all_contents[file.path] = content
-                    total_size += len(content)
-                    file_count += 1
-                    
-            elif file.path.endswith('.ipynb'):
-                content = file.decoded_content.decode('utf-8', errors='ignore')
-                py_code = convert_notebook_to_python(content)
-                if total_size + len(py_code) <= Config.MAX_TOTAL_SIZE:
-                    all_contents[f"{file.path}_converted.py"] = py_code
-                    total_size += len(py_code)
-                    file_count += 1
-                    
-            elif file.path.endswith('.pdf') and PDF_SUPPORT:
-                text = extract_text_from_pdf_bytes(file.decoded_content)
-                if text.strip():
-                    summary = ask_genai_summary(text, model_name) if model_name else simple_extractive_summary(text)
-                    formatted_sum = f"PDF {file.path} Summary:\n{summary}"
-                    if total_size + len(formatted_sum) <= Config.MAX_TOTAL_SIZE:
-                        all_contents[f"{file.path} (PDF Summary)"] = formatted_sum
-                        total_size += len(formatted_sum)
-                        file_count += 1
-        except Exception as e:
-            logger.error(f"Error processing {file.path}: {e}")
-            continue
-            
-    logger.info(f"Fetched {file_count} files for context from {repo_name}")
-    return all_contents
+        text = entry.decoded_content.decode("utf-8", errors="ignore")
+        if entry.name.endswith(".ipynb"):
+            text = convert_notebook_to_python(text)
+        text = text[: config.MAX_FILE_CHARS][: config.MAX_TOTAL_CHARS - total]
+        files[entry.path] = text
+        total += len(text)
+    if not files:
+        raise RepoError("No readable text files found at the repository root.")
+    return files
 
-def generate_readme_for_repo(repo_url: str, model_name: str, file_contents: Dict[str, str]) -> str:
-    """Generate README Markdown using selected GenAI model"""
-    if not genai_client:
-        raise ValueError("GenAI API Not configured.")
-        
-    formatted_files = ""
-    for fname, content in file_contents.items():
-        formatted_files += f"File: {fname}:\n{content}\n\n"
-        
-    prompt = Config.get_template().format(repo_url=repo_url, file_contents=formatted_files)
-    
-    try:
-        response = genai_client.models.generate_content(
-            model=model_name,
-            contents=prompt
-        )
-        return response.text
-    except Exception as e:
-        logger.error(f"LLM Generation Error: {e}")
-        raise e
+
+def build_prompt(repo_url: str, files: dict[str, str]) -> str:
+    """Fill the README template with the repo's files."""
+    body = "".join(f"File: {name}:\n{text}\n\n" for name, text in files.items())
+    return TEMPLATE.format(repo_url=repo_url, file_contents=body)
