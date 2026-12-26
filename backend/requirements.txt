@@ -13,3 +13,4 @@ tree-sitter-go
 tree-sitter-java
 langgraph
 mcp
+pyjwt[crypto]

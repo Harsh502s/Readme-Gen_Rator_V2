@@ -8,6 +8,7 @@ from typing import Literal
 import agent
 import auth
 import config
+import github_app
 import ingest
 import services
 from fastapi import Depends, FastAPI, HTTPException
@@ -117,3 +118,19 @@ def generate_readme_stream(body: GenerateRequest, uid: str = Depends(auth.curren
             yield f"event: {item[0]}\ndata: {json.dumps(item[1])}\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/open-readme-pr")
+def open_readme_pr(body: GenerateRequest, uid: str = Depends(auth.current_user), llm: LLM = Depends(get_llm)):
+    """Generate a README with the agent and open it as a pull request through the GitHub App."""
+    owner, name = services.parse_repo_url(body.repo_url)
+    if f"{owner}/{name}".lower() not in config.PR_ALLOWED_REPOS:
+        raise HTTPException(403, "Pull requests are not enabled for this repository.")
+    _admit(body, uid, llm)
+    result = _generate(body.model_copy(update={"mode": "agent"}), llm, lambda stage, detail: None)
+    try:
+        url = github_app.open_readme_pr(owner, name, result["readme"], github_app.pr_body(
+            result["claims_checked"], result["claims_fixed"], result["claims_removed"]))
+    except github_app.AppError as error:
+        raise HTTPException(502, str(error)) from error
+    return {"pull_request": url, **{k: result[k] for k in ("claims_checked", "claims_fixed", "claims_removed")}}
