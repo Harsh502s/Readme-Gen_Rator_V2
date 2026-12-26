@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TypedDict
 
+import tracing
 import verify
 from index import Index
 from ingest import SourceFile
@@ -188,4 +189,10 @@ def run(files: list[SourceFile], repo_url: str, llm: LLM, on_event: Callable[[st
         {"revise": "revise", "finish": "finish"})
     graph.add_edge("revise", "check")
     graph.add_edge("finish", END)
-    return graph.compile().invoke({})["result"]
+    with tracing.observe("readme", "agent", input=repo_url) as trace:
+        result = graph.compile().invoke({})["result"]
+        if trace:
+            trace.update(output=result.readme, metadata={"claims": result.claims, "calls": result.calls,
+                                                          "issues_first_pass": result.issues_first_pass,
+                                                          "issues_final": result.issues_final})
+    return result

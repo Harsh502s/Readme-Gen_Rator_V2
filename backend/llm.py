@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import config
+import tracing
 
 # Pinned allowlist, checked against the providers' model pages on 2026-12-25.
 GROQ_MODEL = "openai/gpt-oss-120b"
@@ -58,6 +59,24 @@ def env_providers() -> dict[str, Callable[[str, str], tuple[str, int]]]:
     return providers
 
 
+def _traced(name: str, call: Callable[[str, str], tuple[str, int]], prompt: str, system: str) -> tuple[str, int]:
+    """Run one provider call as a trace generation."""
+    failure = None
+    with tracing.observe("llm", "generation", model=name, input={"system": system, "prompt": prompt}) as generation:
+        try:
+            text, tokens = call(prompt, system)
+        except Exception as error:
+            failure = error  # re-raised outside, so SDK error text is never sent to the trace
+            if generation:
+                generation.update(level="ERROR", status_message=type(error).__name__)
+        else:
+            if generation:
+                generation.update(output=text, usage_details={"total": tokens})
+    if failure:
+        raise failure
+    return text, tokens
+
+
 class LLM:
     """Call providers in order and cache successful replies on disk."""
 
@@ -83,7 +102,7 @@ class LLM:
         failures, quota = [], []
         for name, call in chosen.items():
             try:
-                text, tokens = call(prompt, system)
+                text, tokens = _traced(name, call, prompt, system)
                 if not text:
                     raise ValueError("empty reply")
             except Exception as error:  # SDKs raise unrelated types; any failure falls back
