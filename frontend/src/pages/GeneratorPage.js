@@ -15,6 +15,8 @@ export default function GeneratorPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedReadme, setGeneratedReadme] = useState('');
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
+  const [verified, setVerified] = useState(null);
   const [backendStatus, setBackendStatus] = useState('checking');
 
   useEffect(() => {
@@ -67,21 +69,45 @@ export default function GeneratorPage() {
     setError('');
     setGeneratedReadme('');
 
+    setProgress('Starting');
+    setVerified(null);
     try {
       const token = await currentUser.getIdToken();
-      const response = await axios.post(
-        `${REACT_APP_API_URL}/generate-readme`,
-        { repo_url: repoUrl.trim(), model: selectedModel },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      if (response.data.readme) {
-        setGeneratedReadme(response.data.readme);
+      const response = await fetch(`${REACT_APP_API_URL}/generate-readme/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ repo_url: repoUrl.trim(), model: selectedModel })
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(typeof body.detail === 'string' ? body.detail : 'Check the repository URL and try again.');
+      }
+      // Server-sent events: "progress" while the agent works, then "done" or "error".
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split('\n\n');
+        buffer = events.pop();
+        for (const raw of events) {
+          const name = /^event: (.+)$/m.exec(raw)?.[1];
+          const data = JSON.parse(/^data: (.+)$/m.exec(raw)?.[1] || '{}');
+          if (name === 'progress') setProgress(data.detail);
+          if (name === 'error') throw new Error(data.detail);
+          if (name === 'done') {
+            setGeneratedReadme(data.readme);
+            setVerified(data);
+          }
+        }
       }
     } catch (err) {
-      setError('Error generating README: ' + (typeof err.response?.data?.detail === 'string' ? err.response.data.detail : 'Check the repository URL and try again.'));
+      setError('Error generating README: ' + err.message);
     } finally {
       setIsGenerating(false);
+      setProgress('');
     }
   };
 
@@ -161,7 +187,7 @@ export default function GeneratorPage() {
               >
                 {isGenerating ? (
                   <>
-                    <span className="spinner-small"></span> Generating...
+                    <span className="spinner-small"></span> {progress || 'Generating...'}
                   </>
                 ) : (
                   '✨ Generate README'
@@ -175,6 +201,11 @@ export default function GeneratorPage() {
             <div className="glass-card result-card">
               <div className="result-header">
                 <h3>{generatedReadme ? 'Preview' : 'Waiting for generation...'}</h3>
+                {verified && (
+                  <span className="status-badge connected">
+                    {verified.claims_checked} claims checked against the code, {verified.claims_fixed} fixed, {verified.claims_removed} removed
+                  </span>
+                )}
                 {generatedReadme && (
                   <div className="result-actions">
                     <button onClick={copyToClipboard} className="btn-outline-glass btn-sm">Copy MD</button>
