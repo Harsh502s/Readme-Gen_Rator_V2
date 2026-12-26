@@ -41,9 +41,6 @@ export default function GeneratorPage() {
     try {
       const response = await axios.get(`${REACT_APP_API_URL}/models`);
       setAvailableModels(response.data.available_models);
-      if (response.data.available_models.length > 0) {
-        setSelectedModel(response.data.available_models[0]);
-      }
     } catch (err) {
       console.error('Error fetching models:', err);
     }
@@ -52,10 +49,6 @@ export default function GeneratorPage() {
   const generateReadme = async () => {
     if (!repoUrl.trim()) {
       setError('Please enter a GitHub repository URL');
-      return;
-    }
-    if (!selectedModel) {
-      setError('Please select an AI model');
       return;
     }
 
@@ -76,7 +69,7 @@ export default function GeneratorPage() {
       const response = await fetch(`${REACT_APP_API_URL}/generate-readme/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ repo_url: repoUrl.trim(), model: selectedModel })
+        body: JSON.stringify({ repo_url: repoUrl.trim(), model: selectedModel || null })
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -169,7 +162,7 @@ export default function GeneratorPage() {
                     disabled={isGenerating}
                     className="glass-input"
                   >
-                    <option value="">Select a model...</option>
+                    <option value="">Auto (falls back if one is busy)</option>
                     {availableModels.map((model) => (
                       <option key={model} value={model}>{model}</option>
                     ))}
@@ -182,7 +175,7 @@ export default function GeneratorPage() {
               <button 
                 onClick={generateReadme} 
                 className="btn-primary-glow w-full mt-4 flex items-center justify-center gap-2"
-                disabled={isGenerating || !repoUrl || !selectedModel}
+                disabled={isGenerating || !repoUrl}
                 style={{ width: '100%', marginTop: '1rem', height: '48px' }}
               >
                 {isGenerating ? (
