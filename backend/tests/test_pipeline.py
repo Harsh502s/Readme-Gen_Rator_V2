@@ -158,3 +158,7 @@ def test_plan_adds_required_sections_from_repo_facts(repo):
 
     result = agent.run(repo, "https://github.com/o/demo", OnlyUsage())
     assert result.sections == ["Overview", "Installation", "Usage", "Configuration"]  # no tests or LICENSE in the fixture
+
+
+def test_sanitize_keeps_placeholders_in_inline_code():
+    assert agent.sanitize("run `python x.py <file>` <b>now</b>") == "run `python x.py <file>` now"

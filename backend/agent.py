@@ -51,13 +51,14 @@ def parse_json(text: str) -> dict:
 
 
 def sanitize(markdown: str) -> str:
-    """Drop raw HTML tags and comments outside code fences; the UI also renders markdown without HTML."""
+    """Drop raw HTML tags and comments outside code fences and inline code; placeholders like `<file>` stay."""
     out, fenced = [], False
     for line in markdown.split("\n"):
         if line.lstrip().startswith("```"):
             fenced = not fenced
         elif not fenced:
-            line = re.sub(r"<!--.*?-->|</?[A-Za-z][^>]*>", "", line)
+            parts = re.split(r"(`[^`]*`)", line)  # odd items are inline code spans
+            line = "".join(p if i % 2 else re.sub(r"<!--.*?-->|</?[A-Za-z][^>]*>", "", p) for i, p in enumerate(parts))
         out.append(line)
     return "\n".join(out)
 
