@@ -1,0 +1,228 @@
+{
+  "repos": [
+    {
+      "url": "https://github.com/pallets/itsdangerous",
+      "sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "questions": [
+        {
+          "q": "How does the project sign a value so tampering can be detected?",
+          "gold": [
+            "src/itsdangerous/signer.py"
+          ]
+        },
+        {
+          "q": "Which hash algorithm is used by default for the signature, and how can it be changed?",
+          "gold": [
+            "src/itsdangerous/signer.py"
+          ]
+        },
+        {
+          "q": "How can a token be made to stop being accepted after a certain number of seconds?",
+          "gold": [
+            "src/itsdangerous/timed.py"
+          ]
+        },
+        {
+          "q": "How do I turn a whole Python object into a compact string that is safe to put in a link?",
+          "gold": [
+            "src/itsdangerous/url_safe.py"
+          ]
+        },
+        {
+          "q": "What problems are reported to callers when verification of a payload does not succeed?",
+          "gold": [
+            "src/itsdangerous/exc.py"
+          ]
+        },
+        {
+          "q": "What Python versions are supported and how are the tests run?",
+          "gold": [
+            "pyproject.toml",
+            ".github/workflows/tests.yaml"
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/kennethreitz/records",
+      "sha": "ea4273695cee6da42edf1cb294d1f2a4505470fc",
+      "questions": [
+        {
+          "q": "How does the Database class pick its connection URL when none is passed?",
+          "gold": [
+            "records.py"
+          ]
+        },
+        {
+          "q": "Where are the command line options of the records tool defined?",
+          "gold": [
+            "records.py"
+          ]
+        },
+        {
+          "q": "Which file formats can query results be exported to?",
+          "gold": [
+            "records.py"
+          ]
+        },
+        {
+          "q": "How do I run several statements so that they are undone if something fails?",
+          "gold": [
+            "records.py"
+          ]
+        },
+        {
+          "q": "How are rows fetched lazily and cached while iterating over a result set?",
+          "gold": [
+            "records.py"
+          ]
+        },
+        {
+          "q": "What third-party packages must be installed and how is the package published?",
+          "gold": [
+            "setup.py"
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/tj/commander.js",
+      "sha": "6d7d1143f1a681dae2116f216cf255212a6208f8",
+      "questions": [
+        {
+          "q": "How can an option take its value from an environment variable?",
+          "gold": [
+            "lib/option.js",
+            "lib/command.js"
+          ]
+        },
+        {
+          "q": "How does the library decide whether to print colored help output?",
+          "gold": [
+            "lib/command.js"
+          ]
+        },
+        {
+          "q": "What happens when the user mistypes a flag or subcommand name?",
+          "gold": [
+            "lib/suggestSimilar.js",
+            "lib/command.js"
+          ]
+        },
+        {
+          "q": "How do I make two flags mutually exclusive or have one enable another?",
+          "gold": [
+            "lib/option.js",
+            "lib/command.js"
+          ]
+        },
+        {
+          "q": "What public classes and helpers does the package export?",
+          "gold": [
+            "index.js"
+          ]
+        },
+        {
+          "q": "How are the tests and code checks run, and which Node version is required?",
+          "gold": [
+            "package.json"
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/sindresorhus/ky",
+      "sha": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+      "questions": [
+        {
+          "q": "How does the client retry failed requests and which status codes trigger it?",
+          "gold": [
+            "source/utils/normalize.ts",
+            "source/types/retry.ts"
+          ]
+        },
+        {
+          "q": "How long does a request wait before giving up by default?",
+          "gold": [
+            "source/core/Ky.ts",
+            "source/utils/timeout.ts"
+          ]
+        },
+        {
+          "q": "How does it respect the server's request to wait before trying again?",
+          "gold": [
+            "source/core/retry-timing.ts",
+            "source/types/options.ts"
+          ]
+        },
+        {
+          "q": "Which custom error types can be thrown to callers?",
+          "gold": [
+            "source/errors/HTTPError.ts",
+            "source/errors/TimeoutError.ts",
+            "source/errors/NetworkError.ts"
+          ]
+        },
+        {
+          "q": "How can I run code before a request is sent or after a response arrives?",
+          "gold": [
+            "source/types/hooks.ts"
+          ]
+        },
+        {
+          "q": "How is the project built and tested?",
+          "gold": [
+            "package.json",
+            ".github/workflows/main.yml"
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/gin-contrib/cors",
+      "sha": "f79bd49e93ff63e9d03d89e5ba4974615eca8722",
+      "questions": [
+        {
+          "q": "What configuration options does the middleware accept?",
+          "gold": [
+            "cors.go"
+          ]
+        },
+        {
+          "q": "How does the middleware allow origins that match a pattern such as a subdomain?",
+          "gold": [
+            "config.go",
+            "cors.go"
+          ]
+        },
+        {
+          "q": "How are preflight requests answered and what status do they return?",
+          "gold": [
+            "config.go",
+            "utils.go"
+          ]
+        },
+        {
+          "q": "What happens if the configuration contradicts itself, for example no origins at all?",
+          "gold": [
+            "cors.go"
+          ]
+        },
+        {
+          "q": "How do I add the middleware to a Gin router with sensible defaults?",
+          "gold": [
+            "cors.go",
+            "_examples/example.go"
+          ]
+        },
+        {
+          "q": "How do I lint and run the tests for this module?",
+          "gold": [
+            "Makefile",
+            ".github/workflows/testing.yml"
+          ]
+        }
+      ]
+    }
+  ]
+}

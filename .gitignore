@@ -24,3 +24,7 @@ frontend/coverage/
 # OS
 .DS_Store
 Thumbs.db
+
+# eval cache and logs
+evals/.cache/
+evals/run.log
