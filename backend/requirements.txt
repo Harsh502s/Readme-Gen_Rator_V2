@@ -6,3 +6,10 @@ google-genai
 google-auth
 requests
 groq
+tree-sitter
+tree-sitter-python
+tree-sitter-javascript
+tree-sitter-typescript
+tree-sitter-go
+tree-sitter-java
+langgraph
