@@ -1,6 +1,6 @@
 # README Generator
 
-Generates a README for a public GitHub repository with a free-tier LLM (Groq `openai/gpt-oss-120b`, falling back to Gemini `gemini-3.5-flash-lite`).
+Generates a README for a public GitHub repository with free-tier LLMs. It tries three Groq models, then five Gemini models (`backend/llm.py`), and fails only if none can answer.
 
 - `backend/`: FastAPI API. Requests need a Firebase ID token and are limited per user per day.
 - `frontend/`: React app with Firebase sign-in (Google, GitHub), deployed on Vercel.
