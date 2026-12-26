@@ -14,3 +14,4 @@ tree-sitter-java
 langgraph
 mcp
 pyjwt[crypto]
+langfuse
