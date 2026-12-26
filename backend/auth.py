@@ -3,11 +3,10 @@ import threading
 import time
 from collections import defaultdict, deque
 
+import config
 from fastapi import Header, HTTPException
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
-
-import config
 
 _request = google_requests.Request()
 
