@@ -162,3 +162,49 @@ def test_plan_adds_required_sections_from_repo_facts(repo):
 
 def test_sanitize_keeps_placeholders_in_inline_code():
     assert agent.sanitize("run `python x.py <file>` <b>now</b>") == "run `python x.py <file>` now"
+
+
+def redacted(monkeypatch, text: str) -> str:
+    monkeypatch.setattr(ingest, "_download", lambda *a: make_tar({"src/conf.py": text.encode()}))
+    return ingest.fetch_repo(("o", "demo"))[0].text
+
+
+@pytest.mark.parametrize("text", [
+    "-----BEGIN RSA PRIVATE" " KEY-----\nMIIEowKEYBODY0123\nabc+/=\n-----END RSA PRIVATE" " KEY-----",
+    'KEY = "-----BEGIN PRIVATE' ' KEY-----\\nMIIEowKEYBODY0123\\n-----END PRIVATE' ' KEY-----"',
+    "-----BEGIN OPENSSH PRIVATE" " KEY-----\nMIIEowKEYBODY0123\n",  # cut off, no END line
+])
+def test_redacts_whole_private_key_and_keeps_line_numbers(monkeypatch, text):
+    out = redacted(monkeypatch, text + "\nafter = 1\n")
+    assert "KEYBODY" not in out
+    assert out.count("\n") == (text + "\nafter = 1\n").count("\n")
+    assert "after = 1" in out
+
+
+@pytest.mark.parametrize("line", [
+    'DB_PASSWORD="hunter2value"',
+    "password = 'hunter2value'",
+    'client_secret: str = "hunter2value"',
+    '"apiKey": "hunter2value",',
+    "  POSTGRES_PASSWORD: hunter2value",
+    "API_TOKEN=hunter2value  # prod",
+    'url = "postgres://admin:hunter2value@db:5432/app"',
+])
+def test_redacts_hardcoded_credentials(monkeypatch, line):
+    out = redacted(monkeypatch, line)
+    assert "hunter2value" not in out
+    assert "[REDACTED]" in out
+
+
+@pytest.mark.parametrize("line", [
+    "token = get_token()",
+    'API_KEY = os.environ["API_KEY"]',
+    "max_tokens = 800",
+    'token_url = "https://example.com/oauth/token"',
+    "POSTGRES_PASSWORD: ${DB_PASSWORD}",
+    "password: str",
+    "def login(password: str) -> None:",
+    "DEMO_TOKEN=",
+])
+def test_leaves_ordinary_code_alone(monkeypatch, line):
+    assert redacted(monkeypatch, line) == line

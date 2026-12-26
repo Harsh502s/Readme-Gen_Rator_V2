@@ -26,8 +26,32 @@ SECRET_FILES = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx|jks|keystore
 # .env.example style templates hold no secrets and document configuration.
 SECRET_ALLOW = re.compile(r"\.(example|sample|template|dist)$", re.IGNORECASE)
 SECRET_TEXT = re.compile(r"(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{40,}|sk-[A-Za-z0-9_-]{20,}|"
-                         r"gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|"
-                         r"-----BEGIN [A-Z ]*PRIVATE KEY-----)")
+                         r"gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[abprs]-[A-Za-z0-9-]{10,})")
+# The whole key block. Without an END line, the key-like characters that follow BEGIN.
+PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+                         r"(?:[\s\S]{0,10000}?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+                         r"""|(?:(?:\r?\n|\\n)[ \t]*[A-Za-z0-9+/=]{4,}(?=[ \t]*(?:\r?\n|\\n|["']|$)))*)""")
+_CREDENTIAL = r"(?:password|passwd|pwd|secret|token|api_?key|access_?key|secret_?key|private_?key)"
+# Hardcoded values only: the name is kept, the value is masked.
+CREDENTIAL_VALUES = (
+    # password = "value", "apiKey": "value", client_secret: str = "value"
+    re.compile(rf"""(?i)({_CREDENTIAL}["']?(?:[ \t]*:[ \t]*str)?[ \t]*(?::=|=>|=|:)[ \t]*(["']))"""
+               r"""(?:(?!\2)[^\n]){4,}(?=\2)"""),
+    # PASSWORD=value or PASSWORD: value, as in env and YAML files
+    re.compile(rf"(?m)(\b[A-Z0-9_]*{_CREDENTIAL.upper()}[ \t]*[:=][ \t]*)"
+               r"""[^\s"'$<{}()\[\]]{4,}(?=[ \t]*(?:#.*)?\r?$)"""),
+    # scheme://user:value@host
+    re.compile(r"""(://[^/\s:@'"]+:)[^/\s@'"$<{]+(?=@)"""),
+)
+
+
+def redact(text: str) -> str:
+    """Mask secrets before any text reaches an LLM, keeping the line count for line references."""
+    text = PRIVATE_KEY.sub(lambda m: "[REDACTED]" + "\n" * m[0].count("\n"), text)
+    text = SECRET_TEXT.sub("[REDACTED]", text)
+    for pattern in CREDENTIAL_VALUES:
+        text = pattern.sub(r"\1[REDACTED]", text)
+    return text
 
 
 class RepoError(ValueError):
@@ -88,7 +112,7 @@ def fetch_repo(url_parts: tuple[str, str], ref: str = "HEAD") -> list[SourceFile
                 text = raw.decode("utf-8", errors="ignore")
                 if path.endswith(".ipynb"):
                     text = convert_notebook_to_python(text)
-                text = SECRET_TEXT.sub("[REDACTED]", text)
+                text = redact(text)
                 files.append(SourceFile(path, text))
                 total += len(text)
                 if len(files) > MAX_FILES or total > MAX_TOTAL_CHARS:

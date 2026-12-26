@@ -7,7 +7,7 @@ Generates a README for a public GitHub repository with free-tier LLMs. It tries 
 
 ## How it works
 
-1. **Ingest** (`backend/ingest.py`): downloads the public tarball, skips ignored directories, lockfiles, binaries and secret files (`.env`, keys, certificates), redacts token-shaped strings, and refuses repos over the size caps. Private repos return 404 without a token and are refused.
+1. **Ingest** (`backend/ingest.py`): downloads the public tarball, skips ignored directories, lockfiles, binaries and secret files (`.env`, keys, certificates), redacts private keys, token-shaped strings and hardcoded passwords, and refuses repos over the size caps. Private repos return 404 without a token and are refused.
 2. **Index** (`backend/index.py`): tree-sitter splits Python, JavaScript, TypeScript, Go and Java into function and class chunks (other files into line windows). Retrieval is BM25 over the code plus BM25 over path and symbol names. `python evals/retrieval.py` measures recall@k; see `evals/retrieval_results.md`.
 3. **Agent** (`backend/agent.py`, LangGraph): plan the sections, write each from retrieved code, verify, revise once, then remove any line that still carries an unsupported claim.
 4. **Verify** (`backend/verify.py`): checks that every file, command (`python x.py`, `npm run x`, `make x`, `pip install -r x`), environment variable and route named in the text exists in the repo. It does not judge prose; a sentence can still be wrong about what the code does.
