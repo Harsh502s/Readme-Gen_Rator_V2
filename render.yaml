@@ -1,0 +1,18 @@
+# Render Blueprint: the API on the free plan. Secrets (sync: false) are entered in the Render dashboard.
+services:
+  - type: web
+    name: readme-generator-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: FIREBASE_PROJECT_ID
+        value: readme-generator-v2
+      - key: ALLOWED_ORIGINS
+        value: https://readmegenrator.vercel.app
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

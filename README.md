@@ -60,6 +60,7 @@ Errors (`{"detail": ...}`): 401 missing or invalid token, 422 bad URL, 400 priva
 ## Docker, CI and tracing
 
 - `docker build -t readme-generator backend` builds the API image; run it with `docker run -p 8000:8000 --env-file backend/.env readme-generator`.
+- `render.yaml` deploys the image to Render's free plan; enter the two LLM keys in the dashboard, then point `REACT_APP_API_URL` in Vercel at the Render URL. A free service sleeps when idle, so the first request after a pause is slow.
 - CI (`.github/workflows/ci.yml`) runs ruff, pytest, the frontend build, a Docker build with a `/health` check under a 512 MB limit, and a gitleaks scan of the history.
 - Tracing is off unless `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. With them, each run and LLM call, including prompts built from public repo code, is sent to Langfuse.
 
