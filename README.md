@@ -47,6 +47,16 @@ The agent's revision pass fixed 7 of 14 flagged claims and the final scrub remov
 
 Errors (`{"detail": ...}`): 401 missing or invalid token, 422 bad URL, 400 private or empty repo or unknown model, 429 daily limit, 503 provider quota exhausted.
 
+## Integrations
+
+**MCP server.** `python mcp_server.py` (from `backend/`) serves two tools over stdio: `generate_readme(repo_url)` and `verify_readme(repo_url, markdown)`, which lists the claims in any README that the repo's code does not support. It uses `GROQ_API_KEY` / `GEMINI_API_KEY` from the environment. Client config:
+
+```json
+{"mcpServers": {"readme-generator": {"command": "python", "args": ["mcp_server.py"], "cwd": "backend"}}}
+```
+
+**GitHub App.** `python github_app.py owner/name` (from `backend/`) generates a README and opens it as a pull request from the App. `POST /open-readme-pr` does the same for a signed-in user. Both work only where the App is installed, and the endpoint only for repos listed in `PR_ALLOWED_REPOS`. Set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (see `backend/.env.example`). The App needs Contents and Pull requests read/write; no webhook is used.
+
 ## Run locally
 
 ```bash
