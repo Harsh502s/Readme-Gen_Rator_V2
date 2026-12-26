@@ -26,7 +26,7 @@ frontend/coverage/
 Thumbs.db
 
 # eval cache and logs
-evals/.cache/
+**/evals/.cache/
 evals/run.log
 
 # GitHub App private keys
