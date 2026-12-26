@@ -1,0 +1,4 @@
+# Vercel installs from pyproject.toml when present, which lists no dependencies; use requirements.txt.
+pyproject.toml
+tests/
+evals/
