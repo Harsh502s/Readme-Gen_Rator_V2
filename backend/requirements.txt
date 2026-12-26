@@ -12,3 +12,4 @@ tree-sitter-typescript
 tree-sitter-go
 tree-sitter-java
 langgraph
+mcp
