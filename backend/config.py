@@ -18,3 +18,8 @@ LLM_CACHE_DIR = os.getenv("LLM_CACHE_DIR", "/tmp/llm-cache")
 MAX_FILES = int(os.getenv("MAX_FILES", "20"))
 MAX_FILE_CHARS = int(os.getenv("MAX_FILE_CHARS", "12000"))
 MAX_TOTAL_CHARS = int(os.getenv("MAX_TOTAL_CHARS", "30000"))
+
+# GitHub App that opens README pull requests. The key is the PEM text or a path to it.
+GITHUB_APP_ID = os.getenv("GITHUB_APP_ID", "")
+GITHUB_APP_PRIVATE_KEY = os.getenv("GITHUB_APP_PRIVATE_KEY", "")
+PR_ALLOWED_REPOS = {r.strip().lower() for r in os.getenv("PR_ALLOWED_REPOS", "").split(",") if r.strip()}

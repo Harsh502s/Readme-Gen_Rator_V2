@@ -28,3 +28,6 @@ Thumbs.db
 # eval cache and logs
 evals/.cache/
 evals/run.log
+
+# GitHub App private keys
+*.pem
